@@ -24,7 +24,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
       final width = MediaQuery.sizeOf(dialogContext).width * 0.5;
       return Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width.clamp(320.0, 620.0)),
+          constraints: BoxConstraints(maxWidth: width.clamp(320.0, 620.0).toDouble()),
           child: Dialog(
             insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: Padding(
