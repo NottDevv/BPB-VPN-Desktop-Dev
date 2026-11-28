@@ -50,7 +50,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
                   ),
                   const SizedBox(height: 22),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FilledButton(
