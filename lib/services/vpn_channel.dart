@@ -186,6 +186,25 @@ class VpnChannel {
     }
   }
 
+  /// Reads the SSH host key before first use; no user authentication is attempted.
+  static Future<String> fetchSshHostKey(Map<String, dynamic> config) async {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('SSH host key discovery is available on Windows only.');
+    }
+    final result = await _sendWindowsCommand({
+      'command': 'sshHostKey',
+      'sshConfig': jsonEncode(config),
+    }, timeout: const Duration(seconds: 20));
+    if (result['ok'] != true) {
+      throw StateError(result['error'] as String? ?? 'Could not read the SSH server host key.');
+    }
+    final fingerprint = result['fingerprint'] as String?;
+    if (fingerprint == null || !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
+      throw StateError('The SSH server returned an invalid host key fingerprint.');
+    }
+    return fingerprint;
+  }
+
   /// Tests one Tor bridge in a temporary isolated Tor instance on Windows.
   static Future<void> testTorBridge(String bridge) async {
     if (!Platform.isWindows) {
@@ -996,9 +1015,8 @@ if (\$match) { 'true' } else { 'false' }
       // Keep this in sync with the version field in pubspec.yaml until a desktop
       // release channel supplies package metadata.
       const version = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '1.3.0');
-      const build = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '');
       return (
-        version: build.isEmpty ? version : '$version Build $build',
+        version: version,
         abis: const <String>[],
       );
     }
