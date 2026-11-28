@@ -199,7 +199,7 @@ class VpnChannel {
       throw StateError(result['error'] as String? ?? 'Could not read the SSH server host key.');
     }
     final fingerprint = result['fingerprint'] as String?;
-).hasMatch(fingerprint)) {
+    if (fingerprint == null || !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
       throw StateError('The SSH server returned an invalid host key fingerprint.');
     }
     return fingerprint;
