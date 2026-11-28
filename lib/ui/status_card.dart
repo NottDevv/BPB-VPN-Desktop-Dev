@@ -31,6 +31,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
           child: SizedBox(
             width: width,
             child: Dialog(
+            constraints: BoxConstraints.tightFor(width: width),
             insetPadding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
