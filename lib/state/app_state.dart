@@ -1405,8 +1405,11 @@ class AppState extends ChangeNotifier {
       if (!await onSshHostKey(fingerprint)) {
         throw StateError('SSH host key verification was canceled.');
       }
-      // Persist the first-seen key only after explicit user approval.
+      // Persist the first-seen key only after explicit user approval. Await the
+      // preference write before starting the tunnel so a quick app exit/restart
+      // cannot lose the user's trust decision.
       write('ssh.hostKey', fingerprint);
+      await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
       sshConfig = profile.ssh.toJson();
     }
     await VpnChannel.start(
