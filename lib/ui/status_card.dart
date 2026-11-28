@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/my_ip.dart';
+import '../services/xray_config.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'format.dart';
@@ -26,7 +27,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.only(top: 74),
+          padding: const EdgeInsets.only(top: 28),
           child: SizedBox(
             width: width,
             child: Dialog(
@@ -446,8 +447,11 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
                         Icon(Symbols.public_rounded, size: 15,
                           color: connected ? const Color(0xFF45A5FF) : muted),
                         Positioned(right: 0, bottom: 0,
-                          child: Icon(Symbols.sync_rounded, size: 8,
-                            color: connected ? const Color(0xFF39C98A) : muted)),
+                          child: RotationTransition(
+                            turns: _blink,
+                            child: Icon(Symbols.sync_rounded, size: 8,
+                              color: connected ? const Color(0xFF39C98A) : muted)),
+                          ),
                       ],
                     ),
                   ),
