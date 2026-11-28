@@ -86,7 +86,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                       _Row(icon: Symbols.category_rounded, color: const Color(0xFF4F9BFF), label: 'Type',
                         selector: const _TypeSelector()),
                       if (state.showCoreSelector)
-                        _Row(icon: Symbols.memory_rounded, color: const Color(0xFF9B7CFF), label: 'Xray Core',
+                        _Row(icon: Symbols.memory_rounded, color: const Color(0xFF9B7CFF), label: 'Core',
                           selector: ChipMenu(
                             values: CoreType.values, selected: state.core,
                             label: (core) => core.label, onSelected: state.setCore,
