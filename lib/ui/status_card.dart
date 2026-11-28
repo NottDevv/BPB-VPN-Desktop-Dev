@@ -21,12 +21,16 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 460),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
-      final width = MediaQuery.sizeOf(dialogContext).width * 0.5;
-      return Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width.clamp(320.0, 620.0).toDouble()),
-          child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      final size = MediaQuery.sizeOf(dialogContext);
+      final width = size.width * 0.8;
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 74),
+          child: SizedBox(
+            width: width,
+            child: Dialog(
+            insetPadding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
               child: Column(
@@ -54,13 +58,13 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FilledButton(
-                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9)),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A36A), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9)),
                         onPressed: () => Navigator.of(dialogContext).pop(true),
                         child: const Text('Accept & Save'),
                       ),
                       const SizedBox(width: 8),
                       TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9)),
+                        style: TextButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9)),
                         onPressed: () => Navigator.of(dialogContext).pop(false),
                         child: const Text('Cancel'),
                       ),
@@ -69,6 +73,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
                 ],
               ),
             ),
+          ),
           ),
         ),
       );
