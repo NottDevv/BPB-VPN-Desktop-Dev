@@ -446,8 +446,9 @@ class _TokenStepState extends State<_TokenStep> {
 enum _Item {
   workers('Workers deployment'),
   pages('Pages deployment'),
-  warp('WARP registration'),
-  masque('MASQUE registration');
+  warp('BPB WARP registration'),
+  masque('BPB MASQUE registration'),
+  aether('Aether registration');
 
   final String label;
   const _Item(this.label);
@@ -556,6 +557,8 @@ class _InstallStepState extends State<_InstallStep> {
           await state.renewWarpAccount();
         case _Item.masque:
           await state.renewMasqueAccount();
+        case _Item.aether:
+          await state.ensureAetherIdentitiesRegistered();
       }
       row.status = _Status.done;
     } catch (e) {
@@ -724,13 +727,15 @@ class _InstallStepState extends State<_InstallStep> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Center(
-                child: TextButton(
-                  onPressed: _skip,
-                  child: const Text('Skip for now'),
+              if (!failed.contains(_Item.aether)) ...[
+                Center(
+                  child: TextButton(
+                    onPressed: _skip,
+                    child: const Text('Skip for now'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: [
                   if (offerTor) ...[
@@ -767,7 +772,7 @@ class _InstallStepState extends State<_InstallStep> {
           widget.addingAccount
               ? 'Your proxy will be deployed to Cloudflare as a Worker and a Pages project.'
               : 'Your proxy will be deployed to Cloudflare as a Worker and a Pages project, '
-                    'then WARP and MASQUE accounts are registered.',
+                    'then BPB WARP/MASQUE and both independent Aether identities are registered.',
         ),
         const SizedBox(height: 16),
         if (accounts.length > 1 && !_started) ...[
@@ -801,6 +806,13 @@ class _InstallStepState extends State<_InstallStep> {
             style: theme.textTheme.bodySmall,
           ),
         ],
+        if (!_busy && failed.contains(_Item.aether)) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Aether MASQUE and WARP identities must both be registered before setup can finish. Retry after network access is available.',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+          ),
+        ],
         if (!_busy && failed.any((i) => (i == _Item.workers || i == _Item.pages) && !_rows[i]!.network)) ...[
           const SizedBox(height: 12),
           Text(
@@ -832,6 +844,7 @@ class _DoneStep extends StatelessWidget {
     ];
     final deploySkipped = skipped.any((i) => i == _Item.workers || i == _Item.pages);
     final registerSkipped = skipped.any((i) => i == _Item.warp || i == _Item.masque);
+    final aetherSkipped = skipped.contains(_Item.aether);
     return _StepLayout(
       icon: Symbols.check_circle_rounded,
       title: skipped.isEmpty ? "You're all set" : 'Almost done',
@@ -860,7 +873,8 @@ class _DoneStep extends StatelessWidget {
           const SizedBox(height: 16),
           const Text("These protocols will be available once you finish setting them up:"),
           if (deploySkipped) const Text('• Worker: add a Cloudflare account in Settings → VLESS → Cloudflare accounts.'),
-          if (registerSkipped) const Text('• WARP / MASQUE: Settings → Warp or Masque → Register.'),
+          if (registerSkipped) const Text('• BPB WARP / MASQUE: Settings → Warp or Masque → Register.'),
+          if (aetherSkipped) const Text('• Aether identities: open Aether settings and retry registration.'),
           if (!addingAccount) const Text('Psiphon, Tor and Serverless work without them.'),
         ],
       ],
