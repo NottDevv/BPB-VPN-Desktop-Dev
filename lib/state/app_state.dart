@@ -1245,6 +1245,23 @@ class AppState extends ChangeNotifier {
     };
   }
 
+  /// Ensures both independent Aether identities exist before first-run setup can finish.
+  /// Reuses the first-launch attempt when successful and retries it here when it failed.
+  Future<void> ensureAetherIdentitiesRegistered() async {
+    if (!Platform.isWindows) return;
+    final pending = _aetherProvisioning;
+    if (pending != null) {
+      try {
+        await pending;
+        return;
+      } catch (_) {
+        // The background attempt must not block startup; Setup exposes its failure and retries.
+      }
+    }
+    await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+    _aetherProvisioning = Future<void>.value();
+  }
+
   Future<bool> get hasAetherMasqueIdentity async {
     if (defaultTargetPlatform != TargetPlatform.windows) return false;
     try {
