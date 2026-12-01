@@ -31,7 +31,7 @@ class HomePage extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 6),
-            const Text('BPB', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text('BPB', style: TextStyle(fontWeight: FontWeight.normal)),
           ],
         ),
         actions: [
@@ -204,7 +204,7 @@ class _TrafficCard extends StatelessWidget {
                 Text(
                   '${formatBytes(rate)}/s',
                   style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)
+                      ?.copyWith(fontWeight: FontWeight.normal)
                       .merge(_tabular),
                 ),
               ],
@@ -348,7 +348,7 @@ class _UsageCard extends StatelessWidget {
             'This worker',
             Text(
               formatCount(usage.worker),
-              style: style?.copyWith(fontWeight: FontWeight.bold),
+              style: style?.copyWith(fontWeight: FontWeight.normal),
             ),
           ),
           const SizedBox(height: 10),
@@ -395,7 +395,7 @@ class _AccountUsage extends StatelessWidget {
                 TextSpan(text: '${(ratio * 100).toStringAsFixed(1)}% · '),
                 TextSpan(
                   text: formatCount(total),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.normal),
                 ),
               ],
             ),
