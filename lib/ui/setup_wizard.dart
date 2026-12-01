@@ -181,7 +181,7 @@ class _StepLayout extends StatelessWidget {
               children: [
                 Icon(icon, size: 40, color: theme.colorScheme.primary),
                 const SizedBox(height: 16),
-                Text(title, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(title, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.normal)),
                 const SizedBox(height: 12),
                 DefaultTextStyle.merge(
                   style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -217,7 +217,7 @@ class _Instruction extends StatelessWidget {
             backgroundColor: scheme.secondaryContainer,
             child: Text(
               '$number',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: scheme.onSecondaryContainer),
             ),
           ),
           const SizedBox(width: 12),
@@ -230,7 +230,7 @@ class _Instruction extends StatelessWidget {
 
 TextSpan _bold(String text) => TextSpan(
   text: text,
-  style: const TextStyle(fontWeight: FontWeight.w700),
+  style: const TextStyle(fontWeight: FontWeight.normal),
 );
 
 Future<void> _openUrl(BuildContext context, String url) async {
