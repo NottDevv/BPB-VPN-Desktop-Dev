@@ -57,8 +57,9 @@ class SettingsPage extends StatelessWidget {
 
     return Theme(
       data: settingsTheme,
-      child: Scaffold(
-        appBar: AppBar(
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
         title: const Text('Settings'),
         actions: [
           IconButton(
@@ -728,7 +729,7 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ],
-      ),
+        ),
       ),
     );
   }
