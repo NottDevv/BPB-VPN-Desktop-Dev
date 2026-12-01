@@ -66,7 +66,7 @@ class ChipMenu<T> extends StatelessWidget {
                 ? MenuItemButton.styleFrom(
                     backgroundColor: scheme.secondaryContainer,
                     foregroundColor: scheme.onSecondaryContainer,
-                    textStyle: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
                   )
                 : null,
             onPressed: () => onSelected(v),
