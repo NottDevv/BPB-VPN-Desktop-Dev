@@ -109,7 +109,7 @@ class _StatusCardState extends State<StatusCard> {
                               child: Text(
                                 title,
                                 style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.normal,
                                   color: titleColor,
                                 ),
                               ),
@@ -297,7 +297,7 @@ class _Metric extends StatelessWidget {
         const SizedBox(height: 2),
         DefaultTextStyle.merge(
           style: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w600)
+              ?.copyWith(fontWeight: FontWeight.normal)
               .merge(_tabular),
           child: SizedBox(
             height: 28,
