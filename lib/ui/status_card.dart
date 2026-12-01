@@ -40,7 +40,7 @@ Future<bool> showSshHostKeyDialog(BuildContext context, String fingerprint) asyn
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Verify SSH Server Host Key', style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Verify SSH Server Host Key', style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal)),
                   const SizedBox(height: 10),
                   Text('This is the first connection to this SSH server. Verify its fingerprint with your hosting provider before trusting it.', style: Theme.of(dialogContext).textTheme.bodyMedium),
                   const SizedBox(height: 18),
@@ -163,13 +163,16 @@ class _StatusCardState extends State<StatusCard> {
         child: Column(
           children: [
             const SizedBox(height: 4),
-            _PowerButton(size: buttonSize),
+            TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: _PowerButton(size: buttonSize),
+            ),
             const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.normal,
                 letterSpacing: 0.5,
                 color: titleColor,
               ),
@@ -185,7 +188,9 @@ class _StatusCardState extends State<StatusCard> {
             const SizedBox(height: 18),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: SegmentedButton<AppMode>(
+              child: TapRegion(
+                groupId: kConnectionMenuTapRegionGroup,
+                child: SegmentedButton<AppMode>(
                 segments: [
                   ButtonSegment<AppMode>(
                     value: AppMode.proxy,
@@ -224,6 +229,7 @@ class _StatusCardState extends State<StatusCard> {
                   shape: WidgetStateProperty.all(
                     const StadiumBorder(),
                   ),
+                ),
                 ),
               ),
             ),
@@ -285,7 +291,7 @@ class _Metrics extends StatelessWidget {
                   'CF',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: yellow,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.normal,
                   ),
                 ),
               ),
@@ -319,7 +325,7 @@ class _Metrics extends StatelessWidget {
         Row(textDirection: TextDirection.ltr, children: [
           Expanded(child: _Metric(icon: Symbols.location_on_rounded, iconColor: const Color(0xFFFFA34D), label: 'Public IP', value: myIpValue, onTap: refreshIps)),
           const SizedBox(width: 8),
-          Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.w700)),
+          Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.normal)),
           const SizedBox(width: 8),
           Expanded(child: _Metric(icon: Symbols.timer_rounded, iconColor: _red, label: 'Duration',
             value: Text(state.isConnected && since != null
@@ -417,6 +423,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ConnectionMode.tor => ('Tor', 'Onion'),
       ConnectionMode.serverless => ('Serverless', 'Direct'),
       ConnectionMode.aether => ('Aether', 'Aether'),
+      ConnectionMode.firefox => ('Firefox VPN', 'Mozilla'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
     final routeBadges = <String>[
@@ -433,7 +440,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ),
       child: Text(label, maxLines: 1,
         style: const TextStyle(color: Colors.white,
-          fontSize: 9.5, height: 1.05, fontWeight: FontWeight.w700)),
+          fontSize: 9.5, height: 1.05, fontWeight: FontWeight.normal)),
     );
 
     return Container(
@@ -457,7 +464,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
             Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: connected ? theme.colorScheme.onSurface : muted,
-                fontWeight: FontWeight.w700, fontSize: 14)),
+                fontWeight: FontWeight.normal, fontSize: 14)),
             const SizedBox(width: 6),
             badgeChip(badge, const Color(0xFF2563EB)),
             for (final route in routeBadges) ...[
@@ -525,7 +532,7 @@ class _Metric extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.normal,
                   ),
                 ),
               ),
@@ -548,13 +555,16 @@ class _Metric extends StatelessWidget {
       ),
     );
     if (onTap == null) return content;
-    return Tooltip(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
       message: 'Refresh IP address',
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: content,
+      ),
       ),
     );
   }
@@ -616,13 +626,16 @@ class _PingButton extends StatelessWidget {
       ),
     );
 
-    return Tooltip(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
       message: 'Test ping',
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: BorderRadius.circular(16),
         onTap: state.pinging ? null : state.testPing,
         child: content,
+      ),
       ),
     );
   }

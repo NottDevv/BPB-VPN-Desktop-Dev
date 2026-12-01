@@ -21,6 +21,7 @@ import 'cloudflare_scanner_page.dart';
 import 'dns_page.dart';
 import 'donation_page.dart';
 import 'fragments_page.dart';
+import 'firefox_vpn_settings_page.dart';
 import 'license_page.dart';
 import 'noises_page.dart';
 import 'per_app_page.dart';
@@ -850,6 +851,11 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
+            SectionHeader('Firefox VPN'),
+            FirefoxVpnSettingsPage(),
+          ],
+
           const SectionHeader('SSH'),
           SshSettingsPage(embedded: true, onSaveStateChanged: _onSshSaveStateChanged),
 
@@ -1437,6 +1443,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String? _connectionGroup;
   String? _connectionSection;
   String? _appearanceSubsection;
+  RoutingPageConfig? _routingPage;
 
   _SettingsNavigation _navigation() {
     final rootSections = <_SettingsSectionEntry>[];
@@ -1506,6 +1513,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnection() {
     setState(() {
+      _routingPage = null;
       _selectedId = 'connection::home';
       _connectionGroup = null;
       _connectionSection = null;
@@ -1515,6 +1523,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openGroup(String title) {
     setState(() {
+      _routingPage = null;
       _selectedId = 'connection::group::$title';
       _connectionGroup = title;
       _connectionSection = null;
@@ -1524,6 +1533,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
+      _routingPage = null;
       _selectedId = section.id;
       _connectionGroup = group;
       _connectionSection = section.title;
@@ -1531,9 +1541,15 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     });
   }
 
+  void _openRoutingPage(RoutingPageConfig config) {
+    setState(() => _routingPage = config);
+  }
+
   void _back() {
     setState(() {
-      if (_appearanceSubsection != null) {
+      if (_routingPage != null) {
+        _routingPage = null;
+      } else if (_appearanceSubsection != null) {
         _appearanceSubsection = null;
         _selectedId = 'root::Appearance';
       } else if (_connectionSection != null && _connectionGroup != null) {
@@ -1570,7 +1586,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: active ? FontWeight.normal : FontWeight.normal,
                 ))),
             ]),
           ),
@@ -1619,7 +1635,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               ),
               const SizedBox(width: 13),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
                 const SizedBox(height: 3),
                 Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ])),
@@ -1646,7 +1662,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           Icon(icon, size: 19, color: theme.colorScheme.primary),
           const SizedBox(width: 9),
         ],
-        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
       ]),
     );
   }
@@ -1675,7 +1691,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     final isConnectionHome = _selectedId == 'connection::home';
     final isGroupHome = _selectedId.startsWith('connection::group::');
     final children = <Widget>[];
-    if (rootSelected != null && rootSelected.title != 'Appearance') {
+    if (_routingPage != null && rootSelected?.title == 'Routing') {
+      children.add(_pageHeader(_routingPage!.title, _back, theme));
+      children.add(RoutingPage(config: _routingPage!));
+    } else if (rootSelected != null && rootSelected.title != 'Appearance') {
       children.addAll(rootSelected.children);
     } else if (isConnectionHome) {
       children.add(const SizedBox(height: 12));
@@ -1715,7 +1734,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
+      if (selectedConnectionSection.title != 'Firefox VPN') {
+        children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
+      }
       children.addAll(selectedConnectionSection.children);
     }
 
@@ -1745,18 +1766,18 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   children: [
                 for (final section in navigation.rootSections.where((s) => s.title == 'Global'))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                 _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
                 for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                 for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                   ],
@@ -1773,9 +1794,15 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             child: Theme(
               data: theme.copyWith(
                 textTheme: theme.textTheme.copyWith(
-                  titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14),
-                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-                  bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                  titleLarge: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                  titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.normal),
+                  titleSmall: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal),
+                  bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.normal),
+                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
+                  bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.normal),
+                  labelLarge: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
+                  labelMedium: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
+                  labelSmall: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.normal),
                 ),
                 iconTheme: theme.iconTheme.copyWith(
                   size: 18,
@@ -1789,9 +1816,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 32, top: 4),
-                children: children,
+              child: RoutingNavigationScope(
+                onOpen: _openRoutingPage,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 32, top: 4),
+                  children: children,
+                ),
               ),
             ),
           ),
@@ -1811,6 +1841,7 @@ Color _sectionColor(String title) => switch (title) {
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
+  'Firefox VPN' => const Color(0xFFFF7139),
   'SSH' => const Color(0xFF18A999),
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
@@ -1847,6 +1878,7 @@ IconData _sectionIcon(String title) => switch (title) {
   'Aether Core' => Icons.bubble_chart_rounded,
   'MASQUE' => Icons.shield_rounded,
   'WARP' => Icons.cloud_rounded,
+  'Firefox VPN' => Icons.public_rounded,
   'SSH' => Icons.key_rounded,
   'Tor' => Icons.visibility_off_rounded,
   'Serverless' => Icons.cloud_queue_rounded,
@@ -1879,7 +1911,7 @@ class _FontScaleTile extends StatelessWidget {
               Row(children: [
                 Icon(Symbols.text_fields_rounded, color: theme.colorScheme.primary, size: 20),
                 const SizedBox(width: 10),
-                Text('Font Size', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text('Font Size', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
               ]),
               const SizedBox(height: 6),
               Text('Adjust the text scale throughout the app.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -1907,7 +1939,7 @@ class _FontScaleTile extends StatelessWidget {
                               '${(scale * 100).round()}%',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.normal,
                                                               ),
                             ),
                           ),
@@ -1997,7 +2029,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           Row(children: [
             Icon(Symbols.font_download_rounded, color: theme.colorScheme.primary, size: 19),
             const SizedBox(width: 9),
-            Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
           ]),
           const SizedBox(height: 12),
           SingleChildScrollView(
@@ -2234,18 +2266,27 @@ class _RulesTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: const Icon(Symbols.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) =>_CompactSettingsTheme(child:  RoutingPage(
-            title: title,
-            group: group,
-            labels: labels,
-            domainHint: domainHint,
-            ipHint: ipHint,
-            help: help,
-          )),
-        ),
-      ),
+      onTap: () {
+        final destination = RoutingPageConfig(
+          title: title,
+          group: group,
+          labels: labels,
+          domainHint: domainHint,
+          ipHint: ipHint,
+          help: help,
+        );
+        final navigation = RoutingNavigationScope.maybeOf(context);
+        if (navigation != null) {
+          navigation.onOpen(destination);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(title)),
+              body: RoutingPage(config: destination),
+            ),
+          ));
+        }
+      },
     );
   }
 }
@@ -2365,7 +2406,7 @@ class _CertificateStep extends StatelessWidget {
         children: [
           SizedBox(
             width: 26,
-            child: Text(number, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(number, style: const TextStyle(fontWeight: FontWeight.normal)),
           ),
           Expanded(child: Text(text)),
         ],

@@ -58,7 +58,7 @@ class ChipMenu<T> extends StatelessWidget {
         text,
         style: theme.textTheme.labelSmall?.copyWith(
           color: foreground,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.normal,
         ),
       ),
     );
@@ -83,7 +83,9 @@ class ChipMenu<T> extends StatelessWidget {
       style: MenuStyle(shape: WidgetStatePropertyAll(roundedShape(kMenuRadius))),
       menuChildren: [
         for (final v in values)
-          MenuItemButton(
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: MenuItemButton(
             // The selected item gets a tinted background and bold text.
             style: ButtonStyle(
               mouseCursor: WidgetStateMouseCursor.clickable,
@@ -95,7 +97,7 @@ class ChipMenu<T> extends StatelessWidget {
                   : null,
               textStyle: v == selected
                   ? WidgetStatePropertyAll(
-                      theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                      theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
                     )
                   : null,
             ),
@@ -125,6 +127,7 @@ class ChipMenu<T> extends StatelessWidget {
                     for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
                 ],
               ),
+            ),
             ),
           ),
       ],

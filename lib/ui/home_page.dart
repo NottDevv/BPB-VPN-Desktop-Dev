@@ -54,11 +54,11 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   TextSpan(
                     text: 'NotDev VPN',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(fontWeight: FontWeight.normal),
                   ),
                   TextSpan(
                     text: ' (BPB)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
                   ),
                 ],
               ),
@@ -66,25 +66,35 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          IconButton(
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'Logs',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.bug_report_rounded, color: Color(0xFFEF5350), size: 22)),
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const LogPage())),
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()));
+            },
           ),
-          IconButton(
+          ),
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'View config',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.data_object_rounded, color: Color(0xFF26A69A), size: 22)),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ConfigViewPage())),
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()));
+            },
           ),
-          IconButton(
+          ),
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'Settings',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.settings_rounded, color: Color(0xFF4C8BF5), size: 22)),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
+            },
+          ),
           ),
         ],
       ),
@@ -110,8 +120,8 @@ class _HomePageState extends State<HomePage> {
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (state.needsReconnect)
@@ -135,8 +145,8 @@ class _HomePageState extends State<HomePage> {
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
                   const StatusCard(),
                 ],
+                ),
               ),
-            ),
           ),
         ],
       ),
