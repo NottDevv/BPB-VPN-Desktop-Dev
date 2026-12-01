@@ -49,8 +49,16 @@ class SettingsPage extends StatelessWidget {
     final p = state.profile;
     final d = state.device;
 
-    return Scaffold(
-      appBar: AppBar(
+    final baseTheme = Theme.of(context);
+    final settingsTheme = baseTheme.copyWith(
+      textTheme: baseTheme.textTheme.apply(fontWeight: FontWeight.normal),
+      primaryTextTheme: baseTheme.primaryTextTheme.apply(fontWeight: FontWeight.normal),
+    );
+
+    return Theme(
+      data: settingsTheme,
+      child: Scaffold(
+        appBar: AppBar(
         title: const Text('Settings'),
         actions: [
           IconButton(
@@ -720,6 +728,7 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }
