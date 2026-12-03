@@ -10,7 +10,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../models/theme_color.dart';
 import '../services/scanner_channel.dart';
-import '../services/updates.dart';
+import 'update_dialogs.dart';
 import '../services/cloudflare_api.dart';
 import '../services/vpn_channel.dart';
 import '../services/xray_config.dart';
@@ -21,6 +21,8 @@ import 'cloudflare_scanner_page.dart';
 import 'dns_page.dart';
 import 'donation_page.dart';
 import 'fragments_page.dart';
+import 'firefox_vpn_settings_page.dart';
+import '../product.dart';
 import 'license_page.dart';
 import 'noises_page.dart';
 import 'per_app_page.dart';
@@ -839,6 +841,11 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
+          if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
+            SectionHeader('Firefox VPN'),
+            FirefoxVpnSettingsPage(),
+          ],
+
           const SectionHeader('SSH'),
           SshSettingsPage(embedded: true, onSaveStateChanged: _onSshSaveStateChanged),
 
@@ -991,17 +998,11 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 16),
 
           const SectionHeader('Import / Export'),
-          const SettingsCard(
-            children: [_ExportSettingsTile(download: false)],
-          ),
+          const SettingsCard(children: [_ExportSettingsTile(download: false)]),
           const SizedBox(height: 8),
-          const SettingsCard(
-            children: [_ImportSettingsTile()],
-          ),
+          const SettingsCard(children: [_ImportSettingsTile()]),
           const SizedBox(height: 8),
-          const SettingsCard(
-            children: [_ExportSettingsTile(download: true)],
-          ),
+          const SettingsCard(children: [_ExportSettingsTile(download: true)]),
 
           const SectionHeader('Appearance'),
 
@@ -1035,6 +1036,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: const Text('github.com/bia-pain-bache/BPB-VPN'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF3B82F6)),
                 onTap: () => VpnChannel.openUrl('https://github.com/bia-pain-bache/BPB-VPN'),
+              ),
+              if (isFirefoxProduct)
+                ListTile(
+                leading: const Icon(Symbols.code_rounded, color: Color(0xFF16A36A)),
+                title: const Text('Firefox VPN Core Source Code'),
+                subtitle: const Text('github.com/armanlife/arman-vpn-client'),
+                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF16A36A)),
+                onTap: () => VpnChannel.openUrl('https://github.com/armanlife/arman-vpn-client'),
               ),
             ],
           ),
@@ -1456,6 +1465,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String? _connectionSection;
   String? _appearanceSubsection;
   RoutingPageConfig? _routingPage;
+  String? _firefoxSubpageTitle;
+  IconData? _firefoxSubpageIcon;
+  VoidCallback? _firefoxSubpageBack;
 
   _SettingsNavigation _navigation() {
     final rootSections = <_SettingsSectionEntry>[];
@@ -1525,6 +1537,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnection() {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = 'connection::home';
       _connectionGroup = null;
@@ -1535,6 +1550,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openGroup(String title) {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = 'connection::group::$title';
       _connectionGroup = title;
@@ -1545,11 +1563,22 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = section.id;
       _connectionGroup = group;
       _connectionSection = section.title;
       widget.onSectionChanged?.call(section.title == 'SSH');
+    });
+  }
+
+  void _setFirefoxSubpage(String? title, IconData? icon, VoidCallback? back) {
+    setState(() {
+      _firefoxSubpageTitle = title;
+      _firefoxSubpageIcon = icon;
+      _firefoxSubpageBack = back;
     });
   }
 
@@ -1565,6 +1594,11 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   void _back() {
+    final nestedFirefoxBack = _firefoxSubpageBack;
+    if (nestedFirefoxBack != null) {
+      nestedFirefoxBack();
+      return;
+    }
     setState(() {
       if (_routingPage != null) {
         _routingPage = null;
@@ -1678,7 +1712,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
-        Icon(headerIcon, size: 19, color: _sectionColor(title)),
+        title == 'Firefox VPN'
+            ? _sectionIconWidget(title, 19)
+            : Icon(headerIcon, size: 19, color: _sectionColor(title)),
         const SizedBox(width: 9),
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
       ]),
@@ -1752,13 +1788,20 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      children.add(_pageHeader(selectedConnectionSection.title, _back, theme));
-      children.addAll(selectedConnectionSection.children);
+      final headerTitle = _firefoxSubpageTitle ?? selectedConnectionSection.title;
+      children.add(_pageHeader(headerTitle, _back, theme, icon: _firefoxSubpageIcon));
+      for (final child in selectedConnectionSection.children) {
+        if (child is FirefoxVpnSettingsPage) {
+          children.add(FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage));
+        } else {
+          children.add(child);
+        }
+      }
     }
 
     final showConnection = connectionSelected;
     final contentSectionTitle =
-        rootSelected?.title ?? selectedConnectionSection?.title;
+        rootSelected?.title ?? _firefoxSubpageTitle ?? selectedConnectionSection?.title;
     final contentIconColor = contentSectionTitle == null
         ? theme.colorScheme.primary
         : _sectionColor(contentSectionTitle);
@@ -1882,6 +1925,11 @@ Color _sectionColor(String title) => switch (title) {
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
+  'Firefox VPN' => const Color(0xFFFF7139),
+  'Connection & DNS' => const Color(0xFF8B5CF6),
+  'Account' => const Color(0xFF4285D4),
+  'Region' => const Color(0xFF62B878),
+  'Cloudflare Relay' => const Color(0xFFF28C28),
   'SSH' => const Color(0xFF18A999),
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
@@ -1905,10 +1953,12 @@ Widget _sectionIconWidget(String title, double size) {
     'Serverless' => 'images/icon/Serverless.png',
     _ => null,
   };
-  final Widget icon = asset == null
-      ? fallback
-      : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
-          filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
+  final Widget icon = title == 'Firefox VPN'
+      ? Text('🦊', style: TextStyle(fontSize: size, height: 1))
+      : asset == null
+          ? fallback
+          : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
+              filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
   return HoverAnimatedIcon(child: SizedBox(width: size, height: size, child: Center(child: icon)));
 }
 
@@ -1922,6 +1972,7 @@ IconData _sectionIcon(String title) => switch (title) {
   'Aether Core' => Icons.bubble_chart_rounded,
   'MASQUE' => Icons.shield_rounded,
   'WARP' => Icons.cloud_rounded,
+  'Firefox VPN' => Icons.pets_rounded,
   'SSH' => Icons.key_rounded,
   'Tor' => Icons.visibility_off_rounded,
   'Serverless' => Icons.cloud_queue_rounded,
@@ -2151,10 +2202,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           const SizedBox(height: 16),
           Center(
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF173B70),
-                foregroundColor: Colors.white,
-              ),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white),
               onPressed: _selectedFamily == null ? null : _apply,
               icon: const Icon(Symbols.check_rounded, size: 18),
               label: const Text('Apply'),
@@ -3115,8 +3163,23 @@ class _VersionTile extends StatelessWidget {
       builder: (context, snapshot) => ListTile(
         leading: const Icon(Symbols.info_rounded, color: Color(0xFF3B82F6)),
         title: const Text('Version'),
-        subtitle: Text(snapshot.data ?? '…'),
-        trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFF3B82F6)),
+        subtitle: Text(productVersionLabel(snapshot.data ?? appVersion)),
+        trailing: Builder(
+          builder: (context) {
+            final state = AppScope.of(context);
+            final update = state.availableUpdate;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (update != null)
+                  _UpdateAvailableButton(
+                    onPressed: () => showUpdateAvailableDialog(context, state, update),
+                  ),
+                const Icon(Symbols.chevron_right_rounded, color: Color(0xFF3B82F6)),
+              ],
+            );
+          },
+        ),
         onTap: () =>
             Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const _VersionsPage()))),
@@ -3193,9 +3256,44 @@ class _VersionsPage extends StatelessWidget {
   }
 }
 
-enum _UpdateAction { download, later, repository }
+class _UpdateAvailableButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  const _UpdateAvailableButton({required this.onPressed});
 
-/// Checks GitHub for a newer release on request; the installer is downloaded in the browser.
+  @override
+  State<_UpdateAvailableButton> createState() => _UpdateAvailableButtonState();
+}
+
+class _UpdateAvailableButtonState extends State<_UpdateAvailableButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF16A36A),
+        foregroundColor: Colors.white,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      onPressed: widget.onPressed,
+      child: const Text('Update Available', style: TextStyle(fontSize: 11)),
+    ),
+  );
+}
+
+/// Checks GitHub for a newer release on request and starts the shared in-app update flow.
 class _UpdateTile extends StatefulWidget {
   const _UpdateTile();
 
@@ -3217,7 +3315,7 @@ class _UpdateTileState extends State<_UpdateTile> {
           const SnackBar(content: Text('BPB is up to date')),
         );
       } else {
-        await _offer(update);
+        await showUpdateAvailableDialog(context, state, update);
       }
     } on StateError catch (e) {
       AppToast.showSnackBar(context, SnackBar(content: Text(e.message)));
@@ -3226,53 +3324,6 @@ class _UpdateTileState extends State<_UpdateTile> {
     }
   }
 
-  Future<void> _offer(AppUpdate update) async {
-    final action = await showDialog<_UpdateAction>(
-      context: context,
-      builder: (context) {
-        final repoBlue = Theme.of(context).colorScheme.primary;
-        return AlertDialog(
-          title: Text('BPB ${update.version} is available'),
-          content: SingleChildScrollView(
-            child: Text(update.notes.isEmpty ? 'No release notes.' : update.notes),
-          ),
-          actions: [
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF16A36A),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.download),
-              child: const Text('Download'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFE05252)),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.later),
-              child: const Text('Not Now'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: repoBlue,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.repository),
-              child: const Text('Check Repo'),
-            ),
-          ],
-        );
-      },
-    );
-    if (action == null || action == _UpdateAction.later || !mounted) return;
-    final url = action == _UpdateAction.repository
-        ? update.pageUrl
-        : update.apkUrl ?? update.pageUrl;
-    if (!await VpnChannel.openUrl(url) && action == _UpdateAction.download) {
-      await Clipboard.setData(ClipboardData(text: url));
-      AppToast.showSnackBar(context, 
-        const SnackBar(content: Text('Link copied. Open it in your browser.')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

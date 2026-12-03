@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:bpb/services/updates.dart';
+import 'package:bpb/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-http.Response release(String tag) => http.Response(
+http.Response androidRelease(String tag) => http.Response(
   jsonEncode({
     'tag_name': tag,
     'body': 'Fixes',
@@ -23,17 +24,21 @@ http.Response release(String tag) => http.Response(
 );
 
 void main() {
-  test('versions compare numerically; build numbers and pre-release tags are ignored', () {
+  test('versions compare numerically and ignore product/build labels', () {
     expect(compareVersions('1.0.10', '1.0.9'), greaterThan(0));
     expect(compareVersions('1.2.0', '1.10.0'), lessThan(0));
+    expect(compareVersions('1.3.2 F', '1.3.2 Build 749'), 0);
     expect(compareVersions('1.0.0+5', '1.0.0'), 0);
     expect(compareVersions('1.0', '1.0.0'), 0);
+    expect(UpdateChecker.parseDesktopVersion('v1.3.2'), '1.3.2');
+    expect(UpdateChecker.parseDesktopVersion('1.3.2 F'), '1.3.2');
+    expect(UpdateChecker.parseDesktopVersion('1.3.2 Build 749'), '1.3.2');
   });
 
-  test('a newer release: its notes, and the APK for the first ABI it has', () async {
+  test('Android release selects the first available ABI asset', () async {
     final client = MockClient((req) async {
       expect(req.url.toString(), 'https://api.github.com/repos/bia-pain-bache/BPB-VPN/releases/latest');
-      return release('v1.1.0');
+      return androidRelease('v1.1.0');
     });
     final update = await UpdateChecker(client).check(installed: '1.0.0', abis: ['riscv64', 'armeabi-v7a']);
     expect(update!.version, '1.1.0');
@@ -41,47 +46,58 @@ void main() {
     expect(update.apkUrl, endsWith('/bpb-1.1.0-armeabi-v7a.apk'));
   });
 
-  test('no update when the latest is this version (or older)', () async {
+  test('no Android update when the latest is this version or older', () async {
     expect(
-      await UpdateChecker(MockClient((_) async => release('v1.0.0'))).check(installed: '1.0.0', abis: ['arm64-v8a']),
+      await UpdateChecker(MockClient((_) async => androidRelease('v1.0.0'))).check(installed: '1.0.0', abis: ['arm64-v8a']),
       isNull,
     );
   });
 
-
-  test('Windows checks the new NotDev-VPN release repository and selects its installer', () async {
+  test('both Windows products use one v1.3.2 release and choose their own asset', () async {
+    final standardName = 'notdev-vpn-windows-x64-v.1.3.2.exe';
+    final firefoxName = 'notdev-vpn-windows-x64+F-v.1.3.2.exe';
+    final standardUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$standardName';
+    final firefoxUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$firefoxName';
+    final selectedUrl = isFirefoxProduct ? firefoxUrl : standardUrl;
     final client = MockClient((req) async {
-      expect(
-        req.url.toString(),
-        'https://api.github.com/repos/NottDevv/NotDev-VPN/releases/latest',
-      );
+      expect(req.url.toString(), 'https://api.github.com/repos/NottDevv/NotDev-VPN/releases/latest');
       return http.Response(
         jsonEncode({
-          'tag_name': 'v1.3.0-build.749',
-          'body': "## Release Notes\n- Update check now uses the new release repository",
-          'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.0-build.749',
+          'tag_name': 'v1.3.2',
+          'draft': false,
+          'prerelease': false,
+          'body': '## Release Notes\n- One shared release for both desktop products',
+          'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2',
           'assets': [
-            {
-              'name': 'bpb-vpn-windows-x64-installer.exe',
-              'browser_download_url': 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64-installer.exe',
-            },
-            {
-              'name': 'bpb-vpn-windows-x64.zip',
-              'browser_download_url': 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64.zip',
-            },
+            {'name': standardName, 'browser_download_url': standardUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
+            {'name': firefoxName, 'browser_download_url': firefoxUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
           ],
         }),
         200,
       );
     });
-    final update = await UpdateChecker(client).checkDesktop(installed: '1.3.0 Build 748');
-    expect(update!.version, '1.3.0 Build 749');
-    expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.0-build.749');
-    expect(
-      update.apkUrl,
-      'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64-installer.exe',
-    );
-    expect(update.notes, '• Update check now uses the new release repository');
+    final installed = isFirefoxProduct ? '1.3.1 F' : '1.3.1';
+    final update = await UpdateChecker(client).checkDesktop(installed: installed);
+    expect(update!.version, '1.3.2');
+    expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2');
+    expect(update.apkUrl, selectedUrl);
+    expect(update.sha256, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(update.size, 2048);
+    expect(update.notes, '• One shared release for both desktop products');
+  });
+
+  test('no Windows update when the shared numeric version is equal', () async {
+    final client = MockClient((_) async => http.Response(
+      jsonEncode({
+        'tag_name': 'v1.3.2',
+        'draft': false,
+        'prerelease': false,
+        'assets': [],
+      }),
+      200,
+    ));
+    final installed = isFirefoxProduct ? '1.3.2 F' : '1.3.2 Build 749';
+    expect(await UpdateChecker(client).checkDesktop(installed: installed), isNull);
   });
 
   test('a 404 is not reported as up to date', () async {

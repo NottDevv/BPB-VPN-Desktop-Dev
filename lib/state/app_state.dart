@@ -6,11 +6,12 @@ import 'dart:isolate';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cf_account.dart';
+import '../product.dart';
 import 'connection_health.dart';
 import '../models/settings.dart';
 import '../models/theme_color.dart';
@@ -21,6 +22,7 @@ import '../services/masque.dart';
 import '../services/mitm_ca.dart';
 import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
+import '../services/scanner_channel.dart';
 import '../services/net_errors.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
@@ -42,6 +44,7 @@ class AppState extends ChangeNotifier {
 
   static const _kProfile = 'profile';
   static const _kDevice = 'device';
+  static const _kLastUpdateCheck = 'updates.lastCheckedAt';
   static const _kSecretAccounts = 'cloudflareAccounts';
   static const _kGeoAssetsUpdatedAt = 'geoAssetsUpdatedAt';
   static const _kGeoAssetsCountry = 'geoAssetsCountry';
@@ -53,7 +56,7 @@ class AppState extends ChangeNotifier {
   late String _portableNamespace;
   String get _aetherConfigDir {
     final base = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
-    return '$base${Platform.pathSeparator}NotDev VPN${Platform.pathSeparator}aether-$_portableNamespace';
+    return '$base${Platform.pathSeparator}$appDataDirectoryName${Platform.pathSeparator}aether-$_portableNamespace';
   }
   String get _secretAccountsKey => '$_kSecretAccounts.$_portableNamespace';
   final _secrets = const FlutterSecureStorage();
@@ -227,6 +230,13 @@ class AppState extends ChangeNotifier {
   bool _healthCheckInProgress = false;
   int _windowsVerificationToken = 0;
   Timer? _lanTimer;
+  Timer? _updateCheckTimer;
+  bool _checkingForUpdate = false;
+  AppUpdate? availableUpdate;
+  bool updateDownloading = false;
+  UpdateDownloadProgress? updateDownloadProgress;
+  String? downloadedUpdatePath;
+  String? updateDownloadError;
   Future<void>? _aetherProvisioning;
   Future<bool>? _aetherMasqueIdentityCheck;
   Future<bool>? _aetherWgIdentityCheck;
@@ -245,6 +255,7 @@ class AppState extends ChangeNotifier {
       ConnectionMode.worker,
       ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.firefox,
       ConnectionMode.ssh,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
@@ -254,6 +265,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.worker => deployments.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
         m,
@@ -380,6 +392,13 @@ class AppState extends ChangeNotifier {
 
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
+
+  /// A Firefox VPN location change must offer Apply while a Firefox session is active.
+  void markFirefoxRegionChanged() {
+    if (mode != ConnectionMode.firefox) return;
+    _markChangedWhileConnected();
+    notifyListeners();
+  }
 
   /// Tor type: a torBridges name.
   void setTorBridge(String bridge) =>
@@ -562,6 +581,13 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
+    if (Platform.isWindows && !kDebugMode) {
+      unawaited(_checkForUpdateIfDue());
+      _updateCheckTimer = Timer.periodic(
+        const Duration(hours: 24),
+        (_) => _checkForUpdateIfDue(force: true),
+      );
+    }
   }
 
   static Map<String, dynamic> _decodeMap(String? raw) {
@@ -581,6 +607,7 @@ class AppState extends ChangeNotifier {
     _trafficTimer?.cancel();
     _healthTimer?.cancel();
     _lanTimer?.cancel();
+    _updateCheckTimer?.cancel();
     super.dispose();
   }
 
@@ -1538,6 +1565,7 @@ class AppState extends ChangeNotifier {
           ? XrayConfigBuilder.psiphonConfigFor(mode, device)
           : null,
       sshConfig: sshConfig,
+      firefoxVpn: mode == ConnectionMode.firefox,
       browserDialer:
           mode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,
@@ -1596,15 +1624,129 @@ class AppState extends ChangeNotifier {
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
     try {
       final checker = UpdateChecker(client);
+      final update = Platform.isWindows
+          ? await checker.checkDesktop(installed: info.version)
+          : await checker.check(installed: info.version, abis: info.abis);
       if (Platform.isWindows) {
-        return await checker.checkDesktop(installed: info.version);
+        availableUpdate = update;
+        notifyListeners();
       }
-      return await checker.check(installed: info.version, abis: info.abis);
+      return update;
     } on UpdateException catch (e) {
       throw StateError(e.message);
     } finally {
       client.close();
     }
+  }
+
+  Future<void> _checkForUpdateIfDue({bool force = false}) async {
+    if (!Platform.isWindows || _checkingForUpdate || _disposed) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = _prefs.getInt(_kLastUpdateCheck) ?? 0;
+    if (!force && last > 0 && now - last < const Duration(hours: 24).inMilliseconds) {
+      return;
+    }
+    _checkingForUpdate = true;
+    notifyListeners();
+    try {
+      await checkForUpdate();
+    } catch (_) {
+      // A network/API failure is not an "up to date" result; the next scheduled check retries it.
+    } finally {
+      // Record the attempt so a missing release or temporary outage is not queried on every launch.
+      await _prefs.setInt(_kLastUpdateCheck, now);
+      _checkingForUpdate = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<File> downloadUpdate(AppUpdate update) async {
+    if (!Platform.isWindows) {
+      throw const UpdateException('Automatic installer downloads are supported on Windows only.');
+    }
+    if (updateDownloading) {
+      throw const UpdateException('An update download is already in progress.');
+    }
+    updateDownloading = true;
+    updateDownloadProgress = const UpdateDownloadProgress(
+      receivedBytes: 0,
+      totalBytes: null,
+      bytesPerSecond: 0,
+    );
+    updateDownloadError = null;
+    downloadedUpdatePath = null;
+    notifyListeners();
+
+    final client = proxiedClient(isConnected ? LocalProxy.port : null);
+    try {
+      final file = await UpdateDownloader(client).download(
+        update,
+        onProgress: (progress) {
+          updateDownloadProgress = progress;
+          notifyListeners();
+        },
+      );
+      downloadedUpdatePath = file.path;
+      return file;
+    } catch (error) {
+      updateDownloadError = error.toString();
+      rethrow;
+    } finally {
+      client.close();
+      updateDownloading = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> installDownloadedUpdate() async {
+    final installerPath = downloadedUpdatePath;
+    if (installerPath == null || !await File(installerPath).exists()) {
+      throw const UpdateException('The verified installer file is not available.');
+    }
+    if (isConnected || isBusy) {
+      await disconnect().timeout(const Duration(seconds: 30));
+    }
+    await Future.wait([
+      ScannerChannel.shutdownDesktop(),
+      VpnChannel.shutdownWindows(),
+    ]);
+    // Give Windows time to release child-process handles and file locks.
+    await Future<void>.delayed(const Duration(seconds: 10));
+
+    final helper = File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-update-launcher.ps1',
+    );
+    await helper.writeAsString(r'''
+param(
+  [Parameter(Mandatory=$true)][int]$TargetPid,
+  [Parameter(Mandatory=$true)][string]$InstallerPath
+)
+while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) {
+  Start-Sleep -Seconds 1
+}
+if (!(Test-Path -LiteralPath $InstallerPath)) {
+  exit 2
+}
+Start-Process -FilePath $InstallerPath
+''', flush: true);
+    await Process.start(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        helper.path,
+        '-TargetPid',
+        '$pid',
+        '-InstallerPath',
+        installerPath,
+      ],
+      mode: ProcessStartMode.detached,
+    );
+    // The detached helper waits for this process to exit before launching Setup.
+    exit(0);
   }
 
   /// Replaces Xray's GeoIP/GeoSite pair with the selected country's sources, through the tunnel
